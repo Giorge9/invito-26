@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#121215">
+<title>Mirko, hai una notifica dal garage 🏍️</title>
+<meta property="og:title" content="Mirko, hai una notifica dal garage 🏍️">
+<meta property="og:description" content="Aprilo dal telefono, con l'audio acceso.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏁</text></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:ital,wght@0,700;1,800&display=swap">
+<style>
+  body{margin:0;background:#121215}
+  #attesa{min-height:100vh;display:grid;place-content:center;text-align:center;padding:30px;color:#f3efe4;font:18px/1.5 system-ui,sans-serif}
+  #attesa b{display:block;font-size:64px}
+</style>
+</head>
+<body>
+<div id="attesa"><div><b>🏍️</b><span id="msg">Sto scaldando il motore…</span></div></div>
+<script>
+(async () => {
+  const msg = t => document.getElementById('msg').textContent = t;
+  const VERSIONE = '9974741d03';
+  let testo = location.hash.slice(1);
+  try {
+    if (testo.length === 43) localStorage.setItem('mrk26-link', testo);
+    else testo = localStorage.getItem('mrk26-link') || '';
+  } catch (e) {}
+  if (testo.length !== 43) return msg('Al link manca un pezzo. Chiedi a chi te l’ha mandato quello intero.');
+  if (!window.crypto || !crypto.subtle) return msg('Questo browser è troppo vecchio. Apri il link con Chrome o Safari.');
+
+  const daB64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  try {
+    const chiave = await crypto.subtle.importKey('raw', daB64(testo), 'AES-GCM', false, ['decrypt']);
+    const r = await fetch('garage.bin?v=' + VERSIONE);
+    if (!r.ok) throw new Error('rete');
+    const b = new Uint8Array(await r.arrayBuffer());
+    const dati = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, chiave, b.slice(12)));
+    const n = new DataView(dati.buffer, dati.byteOffset).getUint32(0, true);
+    const info = JSON.parse(new TextDecoder().decode(dati.subarray(4, 4 + n)));
+    const base = 4 + n;
+    window.ASSETS = {};
+    for (const a of info.assets)
+      window.ASSETS[a.nome] = URL.createObjectURL(new Blob([dati.subarray(base + a.da, base + a.da + a.len)], { type: a.tipo }));
+
+    const stile = document.createElement('style'); stile.textContent = info.css; document.head.append(stile);
+    document.body.innerHTML = info.html;
+    const s = document.createElement('script'); s.textContent = info.js; document.body.append(s);
+  } catch (e) {
+    msg('Il garage non si apre: link incompleto o connessione assente. Ricarica la pagina.');
+  }
+})();
+</script>
+</body>
+</html>
